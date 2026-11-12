@@ -23,24 +23,47 @@ The implementation includes:
 ## Project Structure
 
 ```text
-api_utils.py               # API communication and concept tree generation
-dataset_utils.py           # Dataset loading and train/test split
-similarity.py              # Similarity computation logic
-tree.py                    # Tree structure and similarity metrics
+sts_sk/                    # Core library (import as `from sts_sk.x import ...`)
+  paths.py                 #   every file location in one place - edit here, not in scripts
+  api_utils.py             #   KInIT Slovak Conceptual Dictionary API client + caching, concept trees
+  tree.py                  #   tree structure and similarity metrics
+  tree_loader.py           #   loads LLM-enhanced trees
+  similarity.py            #   sentence/word similarity computation
+  dataset_utils.py         #   dataset loading, original 80/20 split (data/splits/train|test.txt)
+  final_split.py           #   final split used by experiments (data/splits/*_final.txt)
 
-experiment.py              # Parameter experiments
-pearson_eval.py            # Pearson evaluation of configurations
-final_test.py              # Final evaluation using best configuration
-analyze_correlation.py     # Correlation analysis of parameters
+scripts/
+  setup/                   # One-off data preparation
+    populate_cache.py      #   pre-fill API caches for SKLEP
+    create_llm_tree.py     #   generate LLM-enhanced trees (needs .env)
+    download_wordnet.py    #   install NLTK WordNet + Slovak WordNet
+    deambiguate_enhanced_trees.py  # legacy, expects data/llm_trees/trees_raw.json
+  experiments/             # Main pipeline
+    experiment.py          #   grid search over configurations (train split)
+    pearson_eval.py        #   Pearson correlation for every configuration
+    final_test.py          #   evaluate best configuration on test split
+    final_test_backup.py   #   fuller final test, writes final_test_results.json
+  analysis/                # Statistics and plots on experiment results
+  coverage/                # Dictionary/WordNet coverage analyses and LaTeX tables
 
-sick_sk.txt                # Slovak SICK dataset
-stsbenchmark_sk.txt        # Slovak STS Benchmark dataset
+data/
+  datasets/                # sick_sk.txt, stsbenchmark_sk.txt, sklep.json
+  splits/                  # stored train/test splits
+  llm_trees/               # trees_raw_basic.json, trees_raw_subsumer.json
+  prompts/                 # LLM prompt templates
+  stopwords/               # Slovak stopword lists
 
-experiment_scores_final_final.json
-pearson_results_final_final.csv
+caches/                    # Cached KInIT API responses (lets everything run offline)
+  concept_cache.json, lemma_cache.json, missing_lemmas.csv
+  endpoint_caches/         #   raw /api/concept and /api/extractor responses
 
-concept_cache.json
-lemma_cache.json
+results/
+  experiments/             # experiment scores, Pearson results, final test results
+  coverage/                # coverage CSVs
+  tables/                  # generated .tex tables
+  plots/                   # boxplots (.eps/.png)
+
+docs/                      # paper (STS.pdf), notes
 ```
 
 ## Similarity Metrics
@@ -102,32 +125,22 @@ with the following format:
 your_email your_password
 ```
 
-This file is ignored by `.gitignore` and is not included in the repository.
+in the repository root. This file is ignored by `.gitignore` and is not included in the repository.
+
+Get the account by registering (free) at https://pojmy.kinit.sk/profile. The same email and
+password you use on the website work for the API. API docs: https://pojmy.kinit.sk/api.
+You only need credentials for text that is not already in `caches/`.
 
 ## Running Experiments
 
-Run parameter experiments:
+Run scripts as modules from the repository root (in PyCharm you can also just run the file).
+Paths are resolved via `sts_sk/paths.py`, so the working directory does not matter otherwise.
 
 ```bash
-python experiment.py
-```
-
-Evaluate Pearson correlations:
-
-```bash
-python pearson_eval.py
-```
-
-Run final evaluation:
-
-```bash
-python final_test.py
-```
-
-Analyze parameter correlations:
-
-```bash
-python analyze_correlation.py
+python -m scripts.experiments.experiment       # parameter grid search
+python -m scripts.experiments.pearson_eval     # Pearson correlations
+python -m scripts.experiments.final_test       # final evaluation
+python -m scripts.analysis.analyze_correlation # parameter correlation analysis
 ```
 
 ## Best Configuration
@@ -149,4 +162,4 @@ using:
 
 ## Notes
 
-The repository contains cached API responses (`concept_cache.json` and `lemma_cache.json`) to reduce the number of external requests and speed up experiments.
+The repository contains cached API responses (in `caches/`) to reduce the number of external requests and speed up experiments.
