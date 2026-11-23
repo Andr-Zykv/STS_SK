@@ -31,7 +31,7 @@ STOPWORDS_COMBINED = STOPWORDS_DIR / "slovak_stopwords_combined.txt"
 LLM_TREES_DIR = DATA_DIR / "llm_trees"
 
 
-def llm_trees_file(variant):
+def llm_trees_file(variant: str) -> Path:
     """LLM-generated tree enhancements, e.g. variant='basic' or 'subsumer'."""
     return LLM_TREES_DIR / f"trees_raw_{variant}.json"
 

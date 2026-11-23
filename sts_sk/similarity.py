@@ -1,34 +1,66 @@
+from collections.abc import Sequence
+from typing import Any
+
 import sympy
 from nltk.corpus import wordnet as wn
 
-primes = list(sympy.primerange(0,1000))
+from .tree import Node
+from .typedefs import (
+    AggMode,
+    Direction,
+    IndexWeightType,
+    Matching,
+    PowerScope,
+    SimilarityType,
+    TreeType,
+)
 
-def one_to_many(lemmas1, lemmas2, root, similarity_type, tree_type):
-    result = []
+primes: list[int] = list(sympy.primerange(0,1000))
+
+def one_to_many(
+    lemmas1: Sequence[str],
+    lemmas2: Sequence[str],
+    root: Node,
+    similarity_type: SimilarityType,
+    tree_type: TreeType,
+) -> list[list[float]]:
+    result: list[list[float]] = []
 
     for w1 in lemmas1:
-        word_result = []
-        
+        word_result: list[float] = []
+
         for w2 in lemmas2:
             score = compute_word_similarity(root, w1, w2, similarity_type, tree_type)
             word_result.append(score)
-            
+
         result.append(word_result)
-        
+
     return result
 
-def all_to_all(lemmas1, lemmas2, root, similarity_type, tree_type):
-    result = []
-    
+def all_to_all(
+    lemmas1: Sequence[str],
+    lemmas2: Sequence[str],
+    root: Node,
+    similarity_type: SimilarityType,
+    tree_type: TreeType,
+) -> list[float]:
+    result: list[float] = []
+
     for w1 in lemmas1:
         for w2 in lemmas2:
             score = compute_word_similarity(root, w1, w2, similarity_type, tree_type)
             result.append(score)
-                
+
     return result
 
-def element_wise(lemmas1, lemmas2, root, similarity_type, tree_type):
-    result = []
+def element_wise(
+    lemmas1: Sequence[str],
+    lemmas2: Sequence[str],
+    root: Node,
+    similarity_type: SimilarityType,
+    tree_type: TreeType,
+) -> list[float]:
+    result: list[float] = []
 
     for i in range(min(len(lemmas1), len(lemmas2))):
         score = compute_word_similarity(root, lemmas1[i], lemmas2[i], similarity_type, tree_type)
@@ -36,41 +68,42 @@ def element_wise(lemmas1, lemmas2, root, similarity_type, tree_type):
 
     return result
 
-def aggregate(scores, mode):
-    if scores == []:
+def aggregate(scores: Sequence[float], mode: AggMode | None) -> float:
+    if len(scores) == 0:
         return 0
-    
+
     if mode == "max":
         return max(scores)
     elif mode == "min":
         return min(scores)
     elif mode == "avg":
         return sum(scores) / len(scores)
+    raise ValueError(f"unknown aggregation mode: {mode!r}")
 
-def aggregate_lists(scores, mode):
-    result = []
-    
+def aggregate_lists(scores: Sequence[Sequence[float]], mode: AggMode | None) -> list[float]:
+    result: list[float] = []
+
     for score in scores:
         result.append(aggregate(score,mode))
-        
+
     return result
 
-def exponentiate_score(score, power):
+def exponentiate_score(score: float, power: str) -> float:
     try:
-        power = int(power.replace("power", ""))
-    except:
-        power = 1
-    return score ** power
-    
-def index_weighted_average(scores, weight_type=None):
+        exponent = int(power.replace("power", ""))
+    except (AttributeError, ValueError):
+        exponent = 1
+    return score**exponent
+
+def index_weighted_average(scores: Sequence[float], weight_type: IndexWeightType | None = None) -> float:
     if weight_type not in ["linear", "prime", "exponential"]:
         raise ValueError("weight type must be prime, linear or exponential")
-    
+
     if not scores:
         return 0
-    
-    weighted_sum = 0
-    weight_sum = 0
+
+    weighted_sum: float = 0
+    weight_sum: float = 0
 
     if weight_type == "linear":
         for i,score in enumerate(scores):
@@ -90,13 +123,19 @@ def index_weighted_average(scores, weight_type=None):
     return weighted_sum / weight_sum
 
 
-def avg(values):
+def avg(values: Sequence[float]) -> float:
     if len(values) == 0:
         return 0
 
     return sum(values)/len(values)
 
-def compute_word_similarity(root, w1, w2, similarity_type, tree_type):
+def compute_word_similarity(
+    root: Node,
+    w1: str,
+    w2: str,
+    similarity_type: SimilarityType,
+    tree_type: TreeType,
+) -> float:
     w1 = w1.lower()
     w2 = w2.lower()
 
@@ -113,40 +152,45 @@ def compute_word_similarity(root, w1, w2, similarity_type, tree_type):
         synsets1 = wn.synsets(w1, lang="slk")
         synsets2 = wn.synsets(w2, lang="slk")
 
-        
-        if similarity_type == "wupalmer":
-            similarity_func = lambda s1, s2: s1.wup_similarity(s2)
-        elif similarity_type == "spath":
-            similarity_func = lambda s1, s2: s1.path_similarity(s2)
-        elif similarity_type == "lch":
-            similarity_func = lambda s1, s2: s1.lch_similarity(s2)
-        else:
-            similarity_func = lambda s1, s2: 0
-        
+        # nltk synsets are untyped, hence Any
+        def similarity_func(s1: Any, s2: Any) -> float:
+            if similarity_type == "wupalmer":
+                return s1.wup_similarity(s2)
+            elif similarity_type == "spath":
+                return s1.path_similarity(s2)
+            elif similarity_type == "lch":
+                return s1.lch_similarity(s2)
+            return 0
+
         result = avg([similarity_func(s1, s2) for s1 in synsets1 for s2 in synsets2 if s1.pos == s2.pos])
 
         return result
     else:
         raise ValueError(f"tree_type=={tree_type}")
-    
-def compute_similarity(lemmas1, lemmas2, root,
-                       matching, word_agg, sentence_agg,
-                       direction,
-                       similarity_type, 
-                       power=1,
-                       index_weight_type=None,
-                       power_scope="local",
-                       tree_type="cd_basic"):
 
-    def directional(l1, l2):
+def compute_similarity(
+    lemmas1: Sequence[str],
+    lemmas2: Sequence[str],
+    root: Node,
+    matching: Matching,
+    word_agg: AggMode | None,
+    sentence_agg: AggMode,
+    direction: Direction,
+    similarity_type: SimilarityType,
+    power: str = "power1",
+    index_weight_type: IndexWeightType | None = None,
+    power_scope: PowerScope = "local",
+    tree_type: TreeType = "cd_basic",
+) -> float:
+    def directional(l1: Sequence[str], l2: Sequence[str]) -> float:
 
         if matching == "one_to_many":
-            scores = one_to_many(l1, l2, root, similarity_type, tree_type)
+            nested_scores = one_to_many(l1, l2, root, similarity_type, tree_type)
 
             if power_scope == "local":
-                scores = [[exponentiate_score(s, power) for s in sublist] for sublist in scores]
+                nested_scores = [[exponentiate_score(s, power) for s in sublist] for sublist in nested_scores]
 
-            word_scores = aggregate_lists(scores, word_agg)
+            word_scores = aggregate_lists(nested_scores, word_agg)
 
             if index_weight_type:
                 final_score = index_weighted_average(word_scores, index_weight_type)
@@ -188,7 +232,7 @@ def compute_similarity(lemmas1, lemmas2, root,
             return final_score
 
         return 0
-    
+
     if direction == "single":
         return directional(lemmas1, lemmas2)
 

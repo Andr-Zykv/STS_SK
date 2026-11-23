@@ -1,6 +1,7 @@
-from sts_sk import paths
-import pandas as pd
 import matplotlib.pyplot as plt
+import pandas as pd
+
+from sts_sk import paths
 
 df = pd.read_csv(paths.PEARSON_RESULTS, sep=";")
 
@@ -21,4 +22,4 @@ plt.ylabel("Parameters")
 plt.title("Korelácia parametrov s Pearson score")
 
 plt.tight_layout()
-plt.show() 
+plt.show()

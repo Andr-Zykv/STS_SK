@@ -1,12 +1,19 @@
-from sts_sk import paths
-import json
 import csv
+import json
+from os import PathLike
+from typing import Any
 
-def convert_json_to_csv(input_file=paths.CONCEPT_COVERAGE_JSON, output_file=paths.CONCEPT_COVERAGE_CSV):
-    with open(input_file, "r", encoding="utf-8-sig") as f:
+from sts_sk import paths
+
+
+def convert_json_to_csv(
+    input_file: str | PathLike[str] = paths.CONCEPT_COVERAGE_JSON,
+    output_file: str | PathLike[str] = paths.CONCEPT_COVERAGE_CSV,
+) -> None:
+    with open(input_file, encoding="utf-8-sig") as f:
         data = json.load(f)
 
-    rows = []
+    rows: list[dict[str, Any]] = []
     for pair_idx, pair in enumerate(data):
         score = pair["score"]
         for sent_idx, (sent_key, sent_label) in enumerate([("words1", "sentence1"), ("words2", "sentence2")]):

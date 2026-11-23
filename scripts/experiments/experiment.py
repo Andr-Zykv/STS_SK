@@ -1,34 +1,44 @@
-from sts_sk import paths
-import json, os
+import json
+import os
 from datetime import datetime
 from itertools import product
+from typing import Any
 
-from sts_sk.api_utils import get_sentence_lemmas
-from sts_sk.api_utils import build_tree_from_concepts
-
-from sts_sk.similarity import compute_similarity
-
+from sts_sk import paths
+from sts_sk.api_utils import build_tree_from_concepts, get_sentence_lemmas
 from sts_sk.dataset_utils import load_dataset
 from sts_sk.final_split import stratified_split
-
+from sts_sk.similarity import compute_similarity
 from sts_sk.tree_loader import load_enhanced_tree
-
-
+from sts_sk.typedefs import (
+    AggMode,
+    Direction,
+    IndexWeightType,
+    Matching,
+    PowerScope,
+    SimilarityType,
+    TreeType,
+)
 
 dataset = load_dataset(paths.SICK_SK)
 train_data, test_data = stratified_split(dataset)
 
-matchings = ["one_to_many", "all_to_all", "element_wise"]
-word_aggs = ["max", "avg", "min"]
-sentence_aggs = ["max", "avg", "min"]
-directions = ["single", "symmetric"]
-powers = ["power1", "power2", "power7", "power13", "power101"]
-index_weights = [None, "linear", "prime", "exponential"]
-similarity_types = ["wupalmer", "spath", "lch"]
-power_scopes = ["local", "global"]
-tree_types = ["cd_basic", "wn", "cd_enhanced_basic"]#, "cd_enhanced_subsumer"]
+matchings: list[Matching] = ["one_to_many", "all_to_all", "element_wise"]
+word_aggs: list[AggMode] = ["max", "avg", "min"]
+sentence_aggs: list[AggMode] = ["max", "avg", "min"]
+directions: list[Direction] = ["single", "symmetric"]
+powers: list[str] = ["power1", "power2", "power7", "power13", "power101"]
+index_weights: list[IndexWeightType | None] = [None, "linear", "prime", "exponential"]
+similarity_types: list[SimilarityType] = ["wupalmer", "spath", "lch"]
+power_scopes: list[PowerScope] = ["local", "global"]
+tree_types: list[TreeType] = ["cd_basic", "wn", "cd_enhanced_basic"]#, "cd_enhanced_subsumer"]
 
-configs = []
+# (similarity_type, matching, word_agg, sentence_agg, direction, power, index_weight, power_scope, tree_type)
+Config = tuple[
+    SimilarityType, Matching, AggMode | None, AggMode, Direction, str, IndexWeightType | None, PowerScope, TreeType
+]
+configs: list[Config] = []
+word_agg: AggMode | None
 
 for similarity_type, matching, direction, power, index_w, power_scope, tree_type in product(
         similarity_types, matchings, directions, powers, index_weights, power_scopes, tree_types):
@@ -40,13 +50,13 @@ for similarity_type, matching, direction, power, index_w, power_scope, tree_type
         for sentence_agg in sentence_aggs:
             configs.append((similarity_type, matching, None, sentence_agg, direction, power, index_w, power_scope, tree_type))
 
-human_scores = []
-results = [[] for _ in configs]
+human_scores: list[float] = []
+results: list[list[float]] = [[] for _ in configs]
 
 try:
-    with open(paths.EXPERIMENT_SCORES, "r", encoding="utf-8") as f:
+    with open(paths.EXPERIMENT_SCORES, encoding="utf-8") as f:
         file_raw = f.read()
-        file_json = json.loads(file_raw)
+        file_json: dict[str, Any] = json.loads(file_raw)
         human_scores = file_json['human']
         results = file_json['results']
 except FileNotFoundError:
@@ -70,7 +80,7 @@ for i, (veta1, veta2, skore) in enumerate(train_data):
 
     for j, config in enumerate(configs):
         similarity_type, matching, word_agg, sentence_agg, direction, power, index_w, power_scope,tree_type = config
-        
+
         root = build_tree_from_concepts(lemmas)
         if "cd_enhanced_" in tree_type:
             root = load_enhanced_tree(root, lemmas_key, tree_type)

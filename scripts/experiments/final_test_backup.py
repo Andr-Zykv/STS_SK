@@ -1,19 +1,22 @@
-from sts_sk import paths
-from scipy.stats import pearsonr, spearmanr, kendalltau
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from json import loads
-import numpy as np
+import json
 import time
-from nltk.corpus import wordnet as wn
+from collections.abc import Sequence
+from typing import Any
 
-from sts_sk.api_utils import get_sentence_lemmas, build_tree_from_concepts, get_concept_data
-from sts_sk.similarity import compute_similarity
+import numpy as np
+from nltk.corpus import wordnet as wn
+from scipy.stats import kendalltau, pearsonr, spearmanr
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+from sts_sk import paths
+from sts_sk.api_utils import build_tree_from_concepts, get_concept_data, get_sentence_lemmas
 from sts_sk.dataset_utils import load_dataset
 from sts_sk.final_split import stratified_split
+from sts_sk.similarity import compute_similarity
 from sts_sk.tree_loader import load_enhanced_tree
+from sts_sk.typedefs import DatasetRow, SimilarityConfig
 
-
-CONFIGS = [
+CONFIGS: list[SimilarityConfig] = [
     {
         'matching': 'one_to_many',
         'word_agg': 'max',
@@ -83,7 +86,7 @@ CONFIGS = [
 ]
 
 
-def has_entry_wn(lemmas):
+def has_entry_wn(lemmas: Sequence[str]) -> bool:
     """Check if any lemma has a WordNet entry for Slovak."""
     for lemma in lemmas:
         synsets = wn.synsets(lemma, lang='slk')
@@ -92,7 +95,7 @@ def has_entry_wn(lemmas):
     return False
 
 
-def has_entry_cd(lemmas):
+def has_entry_cd(lemmas: Sequence[str]) -> bool:
     """Check if any lemma has a Conceptual Dictionary entry."""
     for lemma in lemmas:
         data = get_concept_data(lemma)
@@ -101,7 +104,7 @@ def has_entry_cd(lemmas):
     return False
 
 
-def categorize_pair(veta1, veta2, tree_type):
+def categorize_pair(veta1: str, veta2: str, tree_type: str) -> int:
     """Categorize sentence pair based on resource coverage.
     Returns: 1 (both have entries), 2 (one has entry), 3 (neither has entry)"""
     lemmas1 = get_sentence_lemmas(veta1)
@@ -122,7 +125,7 @@ def categorize_pair(veta1, veta2, tree_type):
         return 3
 
 
-def compute_metrics(human_scores, model_scores):
+def compute_metrics(human_scores: Sequence[float], model_scores: Sequence[float]) -> dict[str, Any]:
     """Compute all metrics for given scores."""
     if not human_scores:
         return {
@@ -155,11 +158,11 @@ def compute_metrics(human_scores, model_scores):
 dataset = load_dataset(paths.SICK_SK)
 train_data, test_data = stratified_split(dataset)
 
-all_results = []
+all_results: list[dict[str, Any]] = []
 
 for config in CONFIGS:
     # Categorize all test pairs first
-    categories = {1: [], 2: [], 3: []}
+    categories: dict[int, list[DatasetRow]] = {1: [], 2: [], 3: []}
 
     print(f"Categorizing {len(test_data)} pairs for config: {config['tree_type']}...")
     for veta1, veta2, skore in test_data:
@@ -170,21 +173,22 @@ for config in CONFIGS:
     print(f"  Category 2 (one has entry): {len(categories[2])}")
     print(f"  Category 3 (neither has entry): {len(categories[3])}")
 
-    config_results = {
+    config_results: dict[str, Any] = {
         'config': config,
         'categories': {}
     }
 
     # Process each category
-    for cat_id in [1, 2, 3, 'all']:
-        if cat_id == 'all':
-            pairs = test_data
-        else:
+    cat_ids: list[int | str] = [1, 2, 3, 'all']
+    for cat_id in cat_ids:
+        if isinstance(cat_id, int):
             pairs = categories[cat_id]
+        else:
+            pairs = test_data
 
-        human_scores = []
-        model_scores = []
-        row_times = []
+        human_scores: list[float] = []
+        model_scores: list[float] = []
+        row_times: list[float] = []
 
         config_start_time = time.time()
 
@@ -226,7 +230,7 @@ for config in CONFIGS:
         config_total_time = time.time() - config_start_time
 
         row_times_np = np.array(row_times) if row_times else np.array([0])
-        time_stats = {
+        time_stats: dict[str, float] = {
             'min_time': float(row_times_np.min()),
             'max_time': float(row_times_np.max()),
             'avg_time': float(row_times_np.mean()),
@@ -253,6 +257,6 @@ for result in all_results:
 
 # Save to JSON
 output_data = {'results': all_results}
-import json
+
 with open(paths.FINAL_TEST_RESULTS, 'w', encoding='utf-8') as f:
     json.dump(output_data, f, indent=4, ensure_ascii=False)

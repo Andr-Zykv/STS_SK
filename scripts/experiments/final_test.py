@@ -1,25 +1,22 @@
-from sts_sk import paths
-from scipy.stats import pearsonr, spearmanr, kendalltau
-
-from sklearn.metrics import mean_absolute_error
-from sklearn.metrics import mean_squared_error
-from sklearn.metrics import r2_score
 from json import loads
+from os import PathLike
 
 import numpy as np
+from scipy.stats import kendalltau, pearsonr, spearmanr
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from sts_sk.api_utils import get_sentence_lemmas
-from sts_sk.api_utils import build_tree_from_concepts
-
-from sts_sk.similarity import compute_similarity
-
+from sts_sk import paths
+from sts_sk.api_utils import build_tree_from_concepts, get_sentence_lemmas
 from sts_sk.dataset_utils import load_dataset
 from sts_sk.final_split import stratified_split
+from sts_sk.similarity import compute_similarity
+from sts_sk.typedefs import DatasetRow
 
-def load_sklep_dataset(filepath=paths.SKLEP):
+
+def load_sklep_dataset(filepath: str | PathLike[str] = paths.SKLEP) -> list[DatasetRow]:
     """Load SKLEP dataset from JSON file."""
-    data = []
-    with open(filepath, "r", encoding="utf-8-sig") as f:
+    data: list[DatasetRow] = []
+    with open(filepath, encoding="utf-8-sig") as f:
         for line in f:
             entry = loads(line.strip())
             data.append((
@@ -34,8 +31,8 @@ dataset = load_dataset(paths.SICK_SK)
 train_data, test_data = stratified_split(dataset)
 #test_data = load_sklep_dataset()
 
-human_scores = []
-model_scores = []
+human_scores: list[float] = []
+model_scores: list[float] = []
 
 for i, (veta1, veta2, skore) in enumerate(test_data):
 

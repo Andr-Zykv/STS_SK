@@ -1,12 +1,14 @@
-from sts_sk import paths
-import json
 import csv
+import json
+from typing import Any
 
-with open(paths.FINAL_TEST_RESULTS, 'r', encoding='utf-8') as f:
+from sts_sk import paths
+
+with open(paths.FINAL_TEST_RESULTS, encoding='utf-8') as f:
     data = json.load(f)
 
 # Find config with power1 and tree_type cd_basic
-target_config = None
+target_config: dict[str, Any] | None = None
 for result in data['results']:
     config = result['config']
     if config.get('power') == 'power1' and config.get('tree_type') == 'cd_basic':
@@ -28,12 +30,12 @@ metrics_to_compare = ['Pearson', 'Spearman', 'Kendall Tau', 'MAE', 'MSE']
 # Write CSV
 with open(paths.CONFIG_COMPARISON_CSV, 'w', newline='', encoding='utf-8') as f:
     writer = csv.writer(f, delimiter=';')
-    writer.writerow(['Category', 'Count'] + metrics_to_compare)
+    writer.writerow(['Category', 'Count', *metrics_to_compare])
 
     for cat_name in category_order:
         if cat_name in target_config['categories']:
             metrics = target_config['categories'][cat_name]
-            row = [cat_name, metrics.get('count', 0)]
+            row: list[Any] = [cat_name, metrics.get('count', 0)]
             for m in metrics_to_compare:
                 val = metrics.get(m)
                 row.append(f"{val:.6f}" if val is not None else 'N/A')
@@ -42,7 +44,7 @@ with open(paths.CONFIG_COMPARISON_CSV, 'w', newline='', encoding='utf-8') as f:
 print("CSV written to config_comparison.csv")
 
 # Generate LaTeX table
-latex_lines = []
+latex_lines: list[str] = []
 latex_lines.append(r"\begin{table*}[htbp]")
 latex_lines.append(r"\centering")
 latex_lines.append(r"\caption{Comparison of metrics across categories for config: power1, cd\_basic, spath, one\_to\_many}")
@@ -56,13 +58,13 @@ for cat_name in category_order:
     if cat_name in target_config['categories']:
         metrics = target_config['categories'][cat_name]
         count = metrics.get('count', 0)
-        
-        def fmt(val):
+
+        def fmt(val: float | None) -> str:
             if val is None or (isinstance(val, float) and (val != val)):  # NaN check
                 return "N/A"
             return f"{val:.2f}"
-        
-        row = [
+
+        latex_row = [
             cat_name.replace('_', ' ').title(),
             str(count),
             fmt(metrics.get('Pearson')),
@@ -71,7 +73,7 @@ for cat_name in category_order:
             fmt(metrics.get('MAE')),
             fmt(metrics.get('MSE'))
         ]
-        latex_lines.append(" & ".join(row) + r" \\")
+        latex_lines.append(" & ".join(latex_row) + r" \\")
         latex_lines.append(r"\hline")
 
 latex_lines.append(r"\end{tabular}")

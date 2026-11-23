@@ -1,8 +1,11 @@
-from sts_sk import paths
-import json
 import csv
+from collections.abc import Sequence
+from typing import Any
+
+from sts_sk import paths
+from sts_sk.api_utils import concept_cache, lemma_cache
 from sts_sk.dataset_utils import load_dataset
-from sts_sk.api_utils import lemma_cache, concept_cache
+from sts_sk.typedefs import WordAnalysis
 
 try:
     from nltk.corpus import wordnet as wn
@@ -10,14 +13,14 @@ try:
 except ImportError:
     WN_AVAILABLE = False
 
-def analyze_word(word, sentence_lemmas):
-    lemma = None
+def analyze_word(word: str, sentence_lemmas: Sequence[str]) -> WordAnalysis:
+    lemma: str | None = None
     has_lemma = False
     has_concept_entry = False
     has_category = False
     has_synonyms = False
-    category = None
-    synonyms = []
+    category: str | None = None
+    synonyms: list[str] = []
 
     for sent_lemma in sentence_lemmas:
         if sent_lemma.lower() == word.lower():
@@ -25,7 +28,7 @@ def analyze_word(word, sentence_lemmas):
             has_lemma = True
             break
 
-    if has_lemma and lemma in concept_cache:
+    if lemma is not None and lemma in concept_cache:
         has_concept_entry = True
         entry = concept_cache[lemma]
         category = entry.get("namespace")
@@ -37,7 +40,7 @@ def analyze_word(word, sentence_lemmas):
 
     has_wn_entry = False
     wn_synset_count = 0
-    if has_lemma and WN_AVAILABLE:
+    if lemma is not None and WN_AVAILABLE:
         synsets = wn.synsets(lemma, lang="slk")
         wn_synset_count = len(synsets)
         if wn_synset_count > 0:
@@ -57,14 +60,14 @@ def analyze_word(word, sentence_lemmas):
         "wn_synset_count": wn_synset_count
     }
 
-def analyze_sentence(sentence, sentence_lemmas):
+def analyze_sentence(sentence: str, sentence_lemmas: Sequence[str]) -> list[WordAnalysis]:
     words = sentence.split()
     return [analyze_word(word, sentence_lemmas) for word in words]
 
-def main():
+def main() -> None:
     dataset = load_dataset(paths.SICK_SK)
-    
-    stats = {
+
+    stats: dict[str, Any] = {
         "total_words": 0,
         "words_with_lemma": 0,
         "words_with_concept_entry": 0,
@@ -108,13 +111,13 @@ def main():
         "pairs_with_cd_or_wn_both": 0,
     }
 
-    all_seen_words = set()
-    all_seen_lemmas = set()
-    all_seen_categories = set()
-    all_seen_synonym_lemmas = set()
-    all_seen_wn_lemmas = set()
+    all_seen_words: set[str] = set()
+    all_seen_lemmas: set[str] = set()
+    all_seen_categories: set[str] = set()
+    all_seen_synonym_lemmas: set[str] = set()
+    all_seen_wn_lemmas: set[str] = set()
 
-    for sent1, sent2, score in dataset:
+    for sent1, sent2, _score in dataset:
         lemmas1 = lemma_cache.get(sent1, [])
         lemmas2 = lemma_cache.get(sent2, [])
 
@@ -150,7 +153,7 @@ def main():
         sent2_syn = any(w["has_synonyms"] for w in words2)
         sent2_wn = any(w["has_wn_entry"] for w in words2)
 
-        for sent_words, sent_lemmas, sent_cd, sent_cat, sent_syn, sent_wn in [
+        for sent_words, sent_lemmas, sent_cd, _sent_cat, _sent_syn, sent_wn in [
             (words1, sent1_lemmas, sent1_cd, sent1_cat, sent1_syn, sent1_wn),
             (words2, sent2_lemmas, sent2_cd, sent2_cat, sent2_syn, sent2_wn),
         ]:
@@ -158,7 +161,7 @@ def main():
             sent_cats = sum(1 for w in sent_words if w["has_category"])
             sent_syns = sum(1 for w in sent_words if w["has_synonyms"])
             sent_wn_count = sum(1 for w in sent_words if w["has_wn_entry"])
-            
+
             stats["sentence_word_counts"] += sent_total
             stats["sentence_lemma_counts"] += sent_lemmas
             stats["sentence_category_counts"] += sent_cats
@@ -197,37 +200,37 @@ def main():
         if (sent1_cd or sent1_wn) and (sent2_cd or sent2_wn):
             stats["pairs_with_cd_or_wn_both"] += 1
 
-            seen_words = set()
-            seen_lemmas = set()
-            seen_categories = set()
-            seen_synonym_lemmas = set()
-            seen_wn_lemmas = set()
-            
+            seen_words: set[str] = set()
+            seen_lemmas: set[str] = set()
+            seen_categories: set[str] = set()
+            seen_synonym_lemmas: set[str] = set()
+            seen_wn_lemmas: set[str] = set()
+
             for w in sent_words:
                 word_lower = w["word"].lower()
                 if word_lower not in seen_words:
                     seen_words.add(word_lower)
                     if w["has_lemma"]:
-                        seen_lemmas.add(w["lemma"].lower())
+                        seen_lemmas.add((w["lemma"] or "").lower())
                     if w["has_category"]:
-                        seen_categories.add(w["lemma"].lower())
+                        seen_categories.add((w["lemma"] or "").lower())
                     if w["has_synonyms"]:
-                        seen_synonym_lemmas.add(w["lemma"].lower())
+                        seen_synonym_lemmas.add((w["lemma"] or "").lower())
                     if w["has_wn_entry"]:
-                        seen_wn_lemmas.add(w["lemma"].lower())
-            
+                        seen_wn_lemmas.add((w["lemma"] or "").lower())
+
             unique_total = len(seen_words)
             unique_lemmas = len(seen_lemmas)
             unique_cats = len(seen_categories)
             unique_syns = len(seen_synonym_lemmas)
             unique_wn = len(seen_wn_lemmas)
-            
+
             stats["unique_words_total"] += unique_total
             stats["unique_lemma_total"] += unique_lemmas
             stats["unique_category_total"] += unique_cats
             stats["unique_synonym_total"] += unique_syns
             stats["unique_wn_total"] += unique_wn
-            
+
             stats["unique_pct_lemma_per_sentence"].append((unique_lemmas / unique_total * 100) if unique_total > 0 else 0)
             stats["unique_pct_category_per_sentence"].append((unique_cats / unique_total * 100) if unique_total > 0 else 0)
             stats["unique_pct_synonyms_per_sentence"].append((unique_syns / unique_total * 100) if unique_total > 0 else 0)
@@ -238,18 +241,18 @@ def main():
                 if word_lower not in all_seen_words:
                     all_seen_words.add(word_lower)
                     if w["has_lemma"]:
-                        all_seen_lemmas.add(w["lemma"].lower())
+                        all_seen_lemmas.add((w["lemma"] or "").lower())
                     if w["has_category"]:
-                        all_seen_categories.add(w["lemma"].lower())
+                        all_seen_categories.add((w["lemma"] or "").lower())
                     if w["has_synonyms"]:
-                        all_seen_synonym_lemmas.add(w["lemma"].lower())
+                        all_seen_synonym_lemmas.add((w["lemma"] or "").lower())
                     if w["has_wn_entry"]:
-                        all_seen_wn_lemmas.add(w["lemma"].lower())
+                        all_seen_wn_lemmas.add((w["lemma"] or "").lower())
 
     total_sentences = stats['sentence_count']
-    
-    rows = []
-    
+
+    rows: list[dict[str, Any]] = []
+
     # Overall metrics (all words)
     rows.append({
         "metric_group": "overall_all_words",

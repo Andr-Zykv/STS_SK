@@ -1,7 +1,9 @@
-from sts_sk import paths
 import csv
 
-def escape_latex(text):
+from sts_sk import paths
+
+
+def escape_latex(text: str) -> str:
     """Escape special LaTeX characters"""
     # Don't escape backslash globally - it breaks LaTeX commands like \%
     # Data shouldn't contain raw backslashes anyway
@@ -20,12 +22,12 @@ def escape_latex(text):
         text = text.replace(char, esc)
     return text
 
-def main():
-    with open(paths.TEMPLATE_METRICS_V2, "r", encoding="utf-8-sig") as f:
+def main() -> None:
+    with open(paths.TEMPLATE_METRICS_V2, encoding="utf-8-sig") as f:
         reader = csv.DictReader(f, delimiter=";")
         rows = list(reader)
 
-    lines = []
+    lines: list[str] = []
     lines.append(r"\begin{table}[htbp]")
     lines.append(r"\centering")
     lines.append(r"\caption{Coverage comparison: Conceptual Dictionary vs. WordNet (Slovak)}")
@@ -38,7 +40,6 @@ def main():
     lines.append(r"\multicolumn{3}{c}{\textit{Resource Coverage}} \\")
     lines.append(r"\midrule")
 
-    in_lexical = False
     for row in rows:
         metric = row["metric"]
         cd = row["conceptual_dictionary"]
@@ -50,7 +51,6 @@ def main():
             lines.append(r"\midrule")
             lines.append(r"\multicolumn{3}{c}{\textit{Lexical Relations}} \\")
             lines.append(r"\midrule")
-            in_lexical = True
         else:
             metric = escape_latex(metric)
             cd = escape_latex(cd)

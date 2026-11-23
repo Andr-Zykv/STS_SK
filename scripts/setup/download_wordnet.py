@@ -1,9 +1,11 @@
 # Runnable script to download and install Wordnet, OMW Wordnets and Slovak WordNet to device
 
-from sts_sk import paths
-import nltk
 import os
 from shutil import copyfile
+
+import nltk
+
+from sts_sk import paths
 
 # Download WordNet library
 nltk.download('wordnet')

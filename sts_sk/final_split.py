@@ -1,16 +1,22 @@
-from . import paths
-from sklearn.model_selection import train_test_split
-from json import loads, dumps
+from collections.abc import Sequence
+from json import dumps, loads
+from os import PathLike
 
-def load_dataset(dataset):     
-    data = []
-    with open(dataset,"r",encoding = "utf-8-sig") as file:
+from sklearn.model_selection import train_test_split
+
+from . import paths
+from .typedefs import DatasetRow
+
+
+def load_dataset(dataset: str | PathLike[str]) -> list[DatasetRow]:
+    data: list[DatasetRow] = []
+    with open(dataset,encoding = "utf-8-sig") as file:
         for line in file:
-            line = line.strip().split("\t")
-            data.append((line[1],line[2],float(line[0])))
+            fields = line.strip().split("\t")
+            data.append((fields[1],fields[2],float(fields[0])))
     return data
 
-def count_names(row):
+def count_names(row: DatasetRow) -> int:
     count = 0
 
     sentence1 = row[0].split()[1:]
@@ -25,11 +31,11 @@ def count_names(row):
             count += 1
 
     return count
-    
-def count_words(row):
+
+def count_words(row: DatasetRow) -> int:
     return len(row[0].split()) + len(row[1].split())
 
-def get_score_bucket(row):
+def get_score_bucket(row: DatasetRow) -> int:
     score = row[2]
 
     if score < 1:
@@ -46,7 +52,7 @@ def get_score_bucket(row):
 
     return 5
 
-def get_name_bucket(row):
+def get_name_bucket(row: DatasetRow) -> int:
     names = count_names(row)
 
     if names == 0:
@@ -57,7 +63,7 @@ def get_name_bucket(row):
 
     return 2
 
-def get_length_bucket(row):
+def get_length_bucket(row: DatasetRow) -> str:
     words = count_words(row)
 
     if words < 15:
@@ -68,15 +74,17 @@ def get_length_bucket(row):
 
     return "long"
 
-def stratified_split(dataset):
+def stratified_split(dataset: Sequence[DatasetRow]) -> tuple[list[DatasetRow], list[DatasetRow]]:
+    train_data: list[DatasetRow]
+    test_data: list[DatasetRow]
 
     try:
-        with open(paths.TRAIN_FINAL_SPLIT,'r',encoding='utf-8-sig') as f:
-            train_data = loads(f.read())
-        with open(paths.TEST_FINAL_SPLIT,'r',encoding='utf-8-sig') as f:
-            test_data = loads(f.read())
+        with open(paths.TRAIN_FINAL_SPLIT,encoding='utf-8-sig') as f:
+            train_data = [tuple(row) for row in loads(f.read())]
+        with open(paths.TEST_FINAL_SPLIT,encoding='utf-8-sig') as f:
+            test_data = [tuple(row) for row in loads(f.read())]
     except FileNotFoundError:
-        labels = []
+        labels: list[str] = []
 
         for row in dataset:
 

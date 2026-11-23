@@ -1,11 +1,16 @@
-from sts_sk import paths
-import pandas as pd
-import matplotlib.pyplot as plt
-from scipy.stats import shapiro, ttest_rel, wilcoxon, ttest_ind, mannwhitneyu, kstest
-import numpy as np
-from itertools import combinations
+from collections.abc import Callable, Hashable, Mapping, Sequence
+from typing import Any
 
-def is_normal(data, alpha=0.05):
+import numpy as np
+import pandas as pd
+from scipy.stats import kstest, mannwhitneyu, shapiro, ttest_ind, ttest_rel, wilcoxon
+
+from sts_sk import paths
+
+Vector = np.ndarray[Any, np.dtype[np.float64]]
+TestResult = dict[str, Any]
+
+def is_normal(data: Vector, alpha: float = 0.05) -> bool:
     """
     Test whether a numeric vector is normally distributed.
 
@@ -20,25 +25,28 @@ def is_normal(data, alpha=0.05):
     if n > 2000:
         # Kolmogorov-Smirnov test against normal distribution
         # Uses sample mean/std as reference parameters
-        stat, p = kstest(data, 'norm', args=(data.mean(), data.std()))
+        _stat, p = kstest(data, 'norm', args=(data.mean(), data.std()))
     else:
-        stat, p = shapiro(data)
+        _stat, p = shapiro(data)
 
-    return p > alpha
+    return bool(p > alpha)
 
-def is_significantly_higher(a, b, alpha=0.05):
+def is_significantly_higher(a: Vector, b: Vector, alpha: float = 0.05) -> tuple[bool, float, str]:
     """
     Tests whether sample a is higher than sample b.
     Uses paired test if same length, otherwise unpaired.
     """
     paired = len(a) == len(b)
-    
+    test: Callable[..., Any]
+
     if paired:
         diffs = a - b
         normal = is_normal(diffs)
-        test = ttest_rel if normal else wilcoxon
-        test_name = "ttest_rel" if normal else "wilcoxon"
-        stat, p = test(a, b, alternative="greater")
+        if normal:
+            test, test_name = ttest_rel, "ttest_rel"
+        else:
+            test, test_name = wilcoxon, "wilcoxon"
+        _stat, p = test(a, b, alternative="greater")
     else:
         # Unpaired: test differences of means
         normal_a = is_normal(a)
@@ -49,20 +57,20 @@ def is_significantly_higher(a, b, alpha=0.05):
         else:
             test = mannwhitneyu
             test_name = "mannwhitneyu"
-        stat, p = test(a, b, alternative="greater")
-    
-    return p < alpha, float(p), test_name
+        _stat, p = test(a, b, alternative="greater")
+
+    return bool(p < alpha), float(p), test_name
 
 
-def statistical_test(vec1, vec2):
+def statistical_test(vec1: Vector, vec2: Vector) -> TestResult:
     """Placeholder statistical test function. Accepts two numerical vectors."""
     test_result, p, test_name = is_significantly_higher(vec1, vec2)
     return {"a >> b": test_result, "pvalue": p, "test_name": test_name}
 
 
-def get_pearson_vectors_by_column(df, column_name):
+def get_pearson_vectors_by_column(df: pd.DataFrame, column_name: str) -> dict[Hashable, Vector]:
     """Get pearson vectors grouped by each unique value of column_name."""
-    vectors = {}
+    vectors: dict[Hashable, Vector] = {}
     unique_vals = df[column_name].dropna().unique()
     for val in sorted(unique_vals, key=lambda x: str(x)):
         mask = df[column_name] == val
@@ -70,10 +78,13 @@ def get_pearson_vectors_by_column(df, column_name):
     return vectors
 
 
-def pairwise_statistical_tests(vectors_dict, test_func=statistical_test):
+def pairwise_statistical_tests(
+    vectors_dict: Mapping[Hashable, Vector],
+    test_func: Callable[[Vector, Vector], TestResult] = statistical_test,
+) -> tuple[dict[str, TestResult], list[tuple[Hashable, Vector]]]:
     """Run statistical test on neighboring pairs after sorting by median pearson descending."""
     sorted_items = sorted(vectors_dict.items(), key=lambda x: np.median(x[1]), reverse=True)
-    results = {}
+    results: dict[str, TestResult] = {}
     for i in range(len(sorted_items) - 1):
         name1, vec1 = sorted_items[i]
         name2, vec2 = sorted_items[i + 1]
@@ -82,11 +93,13 @@ def pairwise_statistical_tests(vectors_dict, test_func=statistical_test):
     return results, sorted_items
 
 
-def format_comparison_line(sorted_items, results):
+def format_comparison_line(
+    sorted_items: Sequence[tuple[Hashable, Vector]], results: Mapping[str, TestResult]
+) -> str:
     """Create visual line: name1 > name2 >> name3 ..."""
     if not sorted_items:
         return ""
-    
+
     parts = [str(sorted_items[0][0])]
     for i in range(len(sorted_items) - 1):
         name1 = sorted_items[i][0]
@@ -98,14 +111,14 @@ def format_comparison_line(sorted_items, results):
         parts.append(str(name2))
     return "".join(parts)
 
-def sort_by_categorical(df):
+def sort_by_categorical(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     """Sort dataframe by all non-numeric columns for consistent pairing."""
     numeric_cols = df.select_dtypes(include='number').columns
-    categorical_cols = [c for c in df.columns if c not in numeric_cols]
+    categorical_cols = [str(c) for c in df.columns if c not in numeric_cols]
     return df.sort_values(by=categorical_cols).reset_index(drop=True), categorical_cols
 
 
-def compare_columns(df, column_name):
+def compare_columns(df: pd.DataFrame, column_name: str) -> None:
     print("\n--- Testing get_pearson_vectors_by_column ---")
     vectors = get_pearson_vectors_by_column(df, column_name)
     for k, v in vectors.items():
@@ -116,33 +129,35 @@ def compare_columns(df, column_name):
     for k, v in results.items():
         print(f"  {k}: {v}")
 
-def analyze_all_columns(df, exclude_cols=('pearson',)):
+def analyze_all_columns(
+    df: pd.DataFrame, exclude_cols: Sequence[str] = ('pearson',)
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """Loop over all non-numerical columns and run statistical comparisons."""
     numeric_cols = df.select_dtypes(include='number').columns
-    categorical_cols = [c for c in df.columns if c not in numeric_cols and c not in exclude_cols]
-    
-    comparison_lines = []
+    categorical_cols = [str(c) for c in df.columns if c not in numeric_cols and c not in exclude_cols]
 
-    all_results = {}
+    comparison_lines: list[str] = []
+
+    all_results: dict[str, dict[str, Any]] = {}
     for col in categorical_cols:
         print(f"\n{'='*60}")
         print(f"ANALYZING COLUMN: {col}")
         print(f"{'='*60}")
-        
+
         vectors = get_pearson_vectors_by_column(df, col)
         for k, v in vectors.items():
             print(f"  {k}: n={len(v)}, median={np.median(v):.4f}")
-        
+
         results, sorted_items = pairwise_statistical_tests(vectors)
         all_results[col] = {"results": results, "order": sorted_items}
-        
-        for k, v in results.items():
-            print(f"  {k}: {v}")
-        
+
+        for key, res in results.items():
+            print(f"  {key}: {res}")
+
         visual = format_comparison_line(sorted_items, results)
         print(f"  {visual}")
         comparison_lines.append(visual)
-    
+
     return all_results, comparison_lines
 
 

@@ -1,9 +1,12 @@
-from sts_sk import paths
-import json
 import csv
 from collections import Counter, defaultdict
+from collections.abc import Sequence
+from typing import Any
+
+from sts_sk import paths
+from sts_sk.api_utils import concept_cache, lemma_cache
 from sts_sk.dataset_utils import load_dataset
-from sts_sk.api_utils import lemma_cache, concept_cache
+from sts_sk.typedefs import WordAnalysis
 
 try:
     from nltk.corpus import wordnet as wn
@@ -11,14 +14,14 @@ try:
 except ImportError:
     WN_AVAILABLE = False
 
-def analyze_word(word, sentence_lemmas):
-    lemma = None
+def analyze_word(word: str, sentence_lemmas: Sequence[str]) -> WordAnalysis:
+    lemma: str | None = None
     has_lemma = False
     has_concept_entry = False
     has_category = False
     has_synonyms = False
-    category = None
-    synonyms = []
+    category: str | None = None
+    synonyms: list[str] = []
 
     for sent_lemma in sentence_lemmas:
         if sent_lemma.lower() == word.lower():
@@ -26,7 +29,7 @@ def analyze_word(word, sentence_lemmas):
             has_lemma = True
             break
 
-    if has_lemma and lemma in concept_cache:
+    if lemma is not None and lemma in concept_cache:
         has_concept_entry = True
         entry = concept_cache[lemma]
         category = entry.get("namespace")
@@ -38,7 +41,7 @@ def analyze_word(word, sentence_lemmas):
 
     has_wn_entry = False
     wn_synset_count = 0
-    if has_lemma and WN_AVAILABLE:
+    if lemma is not None and WN_AVAILABLE:
         synsets = wn.synsets(lemma, lang="slk")
         wn_synset_count = len(synsets)
         if wn_synset_count > 0:
@@ -58,23 +61,23 @@ def analyze_word(word, sentence_lemmas):
         "wn_synset_count": wn_synset_count
     }
 
-def main():
+def main() -> None:
     dataset = load_dataset(paths.SICK_SK)
-    
-    word_total_counts = Counter()
-    word_sentence_counts = Counter()
-    word_per_sentence_counts = defaultdict(list)
-    
-    word_lemma_map = {}
-    word_cd_map = {}
-    word_category_map = {}
-    word_synonym_map = {}
-    word_wn_map = {}
+
+    word_total_counts: Counter[str] = Counter()
+    word_sentence_counts: Counter[str] = Counter()
+    word_per_sentence_counts: defaultdict[str, list[int]] = defaultdict(list)
+
+    word_lemma_map: dict[str, str | None] = {}
+    word_cd_map: dict[str, bool] = {}
+    word_category_map: dict[str, Any] = {}
+    word_synonym_map: dict[str, bool] = {}
+    word_wn_map: dict[str, bool] = {}
 
     total_words = 0
     total_sentences = 0
 
-    for sent1, sent2, score in dataset:
+    for sent1, sent2, _score in dataset:
         lemmas1 = lemma_cache.get(sent1, [])
         lemmas2 = lemma_cache.get(sent2, [])
 
@@ -83,17 +86,17 @@ def main():
 
         for sent_words, sent_lemmas in [(words1, lemmas1), (words2, lemmas2)]:
             total_sentences += 1
-            seen_in_sentence = set()
-            
+            seen_in_sentence: set[str] = set()
+
             for word in sent_words:
                 word_lower = word.lower()
                 word_total_counts[word_lower] += 1
                 total_words += 1
-                
+
                 if word_lower not in seen_in_sentence:
                     word_sentence_counts[word_lower] += 1
                     seen_in_sentence.add(word_lower)
-                
+
                 if word_lower not in word_lemma_map:
                     analysis = analyze_word(word, sent_lemmas)
                     word_lemma_map[word_lower] = analysis["lemma"]
@@ -101,23 +104,23 @@ def main():
                     word_category_map[word_lower] = analysis["has_category"]
                     word_category_map[word_lower] = analysis["category"] if analysis["has_category"] else ""
                     word_synonym_map[word_lower] = analysis["has_synonyms"]
-                    word_synonym_count_map = {}
+                    word_synonym_count_map: dict[str, int] = {}
                     word_synonym_count_map[word_lower] = analysis["synonym_count"]
                     word_wn_map[word_lower] = analysis["has_wn_entry"]
-                    word_wn_synset_count = {}
+                    word_wn_synset_count: dict[str, int] = {}
                     word_wn_synset_count[word_lower] = analysis["wn_synset_count"]
 
             for word_lower in seen_in_sentence:
                 word_per_sentence_counts[word_lower].append(1)
 
-    rows = []
+    rows: list[dict[str, Any]] = []
     for word, total_count in word_total_counts.most_common():
         sentence_count = word_sentence_counts[word]
         pct_of_total = round(total_count / total_words * 100, 4)
         pct_of_sentences = round(sentence_count / total_sentences * 100, 2)
         avg_per_sentence = round(total_count / sentence_count, 2) if sentence_count > 0 else 0
         avg_per_sentence_pct = round(avg_per_sentence / (total_words / total_sentences) * 100, 2) if total_words > 0 else 0
-        
+
         lemma = word_lemma_map.get(word, "")
         has_lemma = bool(lemma)
         has_cd = word_cd_map.get(word, False)
@@ -162,7 +165,7 @@ def main():
     freq_bins = {
         "1": 0, "2-5": 0, "6-10": 0, "11-50": 0, "51-100": 0, "101-500": 0, "501+": 0
     }
-    for word, count in word_total_counts.items():
+    for _word, count in word_total_counts.items():
         if count == 1:
             freq_bins["1"] += 1
         elif count <= 5:
@@ -178,9 +181,9 @@ def main():
         else:
             freq_bins["501+"] += 1
 
-    summary_rows = []
+    summary_rows: list[dict[str, Any]] = []
     for bin_name, count in freq_bins.items():
-        words_in_bin = [w for w, c in word_total_counts.items() 
+        words_in_bin = [w for w, c in word_total_counts.items()
                        if (bin_name == "1" and c == 1) or
                           (bin_name == "2-5" and 2 <= c <= 5) or
                           (bin_name == "6-10" and 6 <= c <= 10) or
@@ -194,7 +197,7 @@ def main():
         with_cat = sum(1 for w in words_in_bin if word_category_map.get(w, False))
         with_syn = sum(1 for w in words_in_bin if word_synonym_map.get(w, False))
         with_wn = sum(1 for w in words_in_bin if word_wn_map.get(w, False))
-        
+
         summary_rows.append({
             "frequency_bin": bin_name,
             "unique_words": count,
@@ -218,7 +221,7 @@ def main():
         writer.writeheader()
         writer.writerows(summary_rows)
 
-    print(f"Saved frequency bin summary to word_frequency_bins.csv")
+    print("Saved frequency bin summary to word_frequency_bins.csv")
 
 if __name__ == "__main__":
     main()

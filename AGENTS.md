@@ -43,5 +43,18 @@ python -m scripts.analysis.analyze_correlation  # parameter correlations
 ## Dependencies
 
 ```bash
-pip install scipy scikit-learn pandas matplotlib requests sympy
+pip install scipy scikit-learn pandas matplotlib requests sympy nltk python-dotenv
+pip install mypy ruff pandas-stubs scipy-stubs types-requests   # dev tools (or: pip install --group dev)
 ```
+
+## Linting & Type Checking
+
+Config lives in `pyproject.toml`. Run both before committing:
+
+```bash
+ruff check .          # lint (auto-fix safe issues: ruff check --fix .)
+mypy                  # strict type check of sts_sk/ and scripts/
+```
+
+- All functions must have type annotations (ruff `ANN` rules + mypy `strict`)
+- Shared types live in `sts_sk/typedefs.py`: `DatasetRow`, `ConceptData`, `WordAnalysis`, and `Literal` aliases for config values (`Matching`, `AggMode`, `SimilarityType`, ...) so typos in config strings are caught by mypy

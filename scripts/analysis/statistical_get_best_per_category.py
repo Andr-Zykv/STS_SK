@@ -1,28 +1,24 @@
-from sts_sk import paths
-import pandas as pd
-import matplotlib.pyplot as plt
-from scipy.stats import mannwhitneyu
-from scipy.stats import pearsonr, spearmanr, kendalltau
-
-from sklearn.metrics import mean_absolute_error
-from sklearn.metrics import mean_squared_error
-from sklearn.metrics import r2_score
 from json import loads
+from os import PathLike
+from typing import Any
 
 import numpy as np
+import pandas as pd
+from scipy.stats import kendalltau, pearsonr, spearmanr
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from sts_sk.api_utils import get_sentence_lemmas
-from sts_sk.api_utils import build_tree_from_concepts
-
-from sts_sk.similarity import compute_similarity
-
+from sts_sk import paths
+from sts_sk.api_utils import build_tree_from_concepts, get_sentence_lemmas
 from sts_sk.dataset_utils import load_dataset
 from sts_sk.final_split import stratified_split
+from sts_sk.similarity import compute_similarity
+from sts_sk.typedefs import DatasetRow
 
-def load_sklep_dataset(filepath=paths.SKLEP):
+
+def load_sklep_dataset(filepath: str | PathLike[str] = paths.SKLEP) -> list[DatasetRow]:
     """Load SKLEP dataset from JSON file."""
-    data = []
-    with open(filepath, "r", encoding="utf-8-sig") as f:
+    data: list[DatasetRow] = []
+    with open(filepath, encoding="utf-8-sig") as f:
         for line in f:
             entry = loads(line.strip())
             data.append((
@@ -44,19 +40,19 @@ filter_options = {
     'tree_type': [{'equal': True, 'value':'wn'}, {'equal': True, 'value':'cd_basic'}, {'equal': True, 'value':'cd_enhanced_basic'}]
 }
 
-table_lines = []
+table_lines: list[str] = []
 
 for power in filter_options['power']:
     for tree_type in filter_options['tree_type']:
-        row = df[
+        filtered = df[
             (df["power"] == power['value'] if power['equal'] else df["power"] != power['value'] ) &
             (df["tree_type"] == tree_type['value'] )
-        ].loc[
-            lambda x: x["pearson"].idxmax()
         ]
+        best_label: Any = filtered["pearson"].idxmax()  # pandas-stubs types the label as plain Hashable
+        row = filtered.loc[best_label]
 
-        human_scores = []
-        model_scores = []
+        human_scores: list[float] = []
+        model_scores: list[float] = []
 
         for i, (veta1, veta2, skore) in enumerate(test_data):
 
