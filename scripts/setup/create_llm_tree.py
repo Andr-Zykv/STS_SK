@@ -113,7 +113,7 @@ def query_llm(prompt: Any) -> str | None:
                     f"{config['LITELLM_BASE_URL']}/chat/completions",
                     headers=headers,
                     json=payload,
-                    timeout=int(config.get('MODEL_TIMEOUT', '900'))
+                    timeout=int(config.get('MODEL_TIMEOUT') or '900')
                 )
 
                 r.raise_for_status()

@@ -55,7 +55,7 @@ def load_enhanced_tree(root: Node, lemmas_key: str, tree_type: TreeType) -> Node
         if child not in nodes:
             nodes[child] = Node(child)
 
-        if child not in nodes[parent].children and parent not in nodes[child].children and parent != child:
+        if nodes[child] not in nodes[parent].children and nodes[parent] not in nodes[child].children and parent != child:
             nodes[parent].add_child(nodes[child])
 
     decycle_tree_downwards(nodes['root'])

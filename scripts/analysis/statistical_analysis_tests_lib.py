@@ -125,9 +125,9 @@ def compare_columns(df: pd.DataFrame, column_name: str) -> None:
         print(f"  {k}: n={len(v)}, median={np.median(v):.4f}")
 
     print("\n--- Testing pairwise_statistical_tests ---")
-    results = pairwise_statistical_tests(vectors)
-    for k, v in results.items():
-        print(f"  {k}: {v}")
+    results, _ = pairwise_statistical_tests(vectors)
+    for name, result in results.items():
+        print(f"  {name}: {result}")
 
 def analyze_all_columns(
     df: pd.DataFrame, exclude_cols: Sequence[str] = ('pearson',)
