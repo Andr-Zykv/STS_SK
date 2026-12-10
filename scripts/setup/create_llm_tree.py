@@ -52,11 +52,11 @@ def load_enhanced_tree_terms(root: Node, lemmas_key: str) -> str:
     terms_string = ','.join(terms)
     return terms_string
 
-def make_prompt(couple: tuple[str, str], lemmas_key: str, tree_variant_name: str, prompt_template: Any) -> Any:
+def make_prompt(root: Node, couple: tuple[str, str], lemmas_key: str, tree_variant_name: str, prompt_template: Any) -> Any:
     if tree_variant_name == 'basic':
         prompt = prompt_template.format(INPUT_PAIRS = ' - '.join(couple))
     elif tree_variant_name == 'subsumer':
-        terms_string = load_enhanced_tree_terms(root, lemmas_key)
+        load_enhanced_tree_terms(root, lemmas_key)
         prompt = copy.deepcopy(prompt_template)
         prompt[-1]["content"].format(WORDS_COMMA_SEPARATED = root.tree_to_text())
     return prompt
@@ -201,7 +201,7 @@ def create_trees(tree_variant_name: str) -> None:
             for couple in couples:
                     couple_key = '-'.join(couple)
                     if couple_key not in enhanced_trees:
-                        prompt = make_prompt(couple, lemmas_key, tree_variant_name, tree_variants[tree_variant_name])
+                        prompt = make_prompt(root, couple, lemmas_key, tree_variant_name, tree_variants[tree_variant_name])
                         tree_raw = query_llm(prompt)
 
                         if tree_raw is None:

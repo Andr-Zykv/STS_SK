@@ -1,0 +1,72 @@
+[project]
+name = "sts-sk"
+version = "0.1.0"
+description = "Semantic textual similarity for Slovak using the KInIT conceptual dictionary and WordNet"
+requires-python = ">=3.13"
+dependencies = [
+    "matplotlib==3.11.2",
+    "nltk==3.10.4",
+    "numpy==2.5.4",
+    "pandas==3.1.0",
+    "python-dotenv==1.2.4",
+    "requests==2.34.2",
+    "scikit-learn==1.9.1",
+    "scipy==1.18.1",
+    "sympy==1.14.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy==2.4.1",
+    "ruff==0.17.6",
+    "pandas-stubs==3.1.0.261029",
+    "scipy-stubs==1.18.1.1",
+    "types-requests==2.33.0.20261030",
+]
+
+# ---------------------------------------------------------------------------
+# Ruff: linter (run `ruff check .`, auto-fix with `ruff check --fix .`)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+extend-exclude = [".idea"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes: unused imports/variables, undefined names
+    "I",    # isort: import ordering
+    "B",    # flake8-bugbear: likely bugs
+    "UP",   # pyupgrade: modern syntax
+    "ANN",  # flake8-annotations: require type annotations on functions
+    "RUF",  # ruff-specific checks
+]
+ignore = [
+    "E501",    # long lines (LaTeX strings, long prints) - not worth wrapping
+    "E701",    # multiple statements on one line (`if x: y`) used in a few report scripts
+    "ANN401",  # allow typing.Any where JSON payloads are genuinely untyped
+    "RUF001",  # ambiguous unicode chars - Slovak text and dashes are intentional
+    "RUF003",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["sts_sk", "scripts"]
+
+# ---------------------------------------------------------------------------
+# Mypy: static type checker (run `mypy`)
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.13"
+files = ["sts_sk", "scripts"]
+exclude = ['^\.venv/']
+strict = true
+# Scripts manipulate untyped JSON/pandas data heavily; keep these noisy checks off.
+warn_return_any = false
+disallow_any_generics = false
+
+[[tool.mypy.overrides]]
+# Third-party packages without type information
+module = ["nltk", "nltk.*", "sklearn", "sklearn.*", "sympy", "sympy.*", "dotenv"]
+ignore_missing_imports = true

@@ -42,10 +42,16 @@ python -m scripts.analysis.analyze_correlation  # parameter correlations
 
 ## Dependencies
 
+Managed with [uv](https://docs.astral.sh/uv/). All versions are pinned exactly (`==`) in `pyproject.toml`, and the full dependency tree (including transitive deps) is locked in `uv.lock`; both are committed.
+
 ```bash
-pip install scipy scikit-learn pandas matplotlib requests sympy nltk python-dotenv
-pip install mypy ruff pandas-stubs scipy-stubs types-requests   # dev tools (or: pip install --group dev)
+uv sync                 # create/update .venv exactly from uv.lock (includes dev group)
+uv run <command>        # run inside the project env, e.g. `uv run python -m scripts.experiments.experiment`
+uv add pkg==X.Y.Z       # add a new pinned dependency (use --dev for dev tools)
 ```
+
+- Don't use `pip install` into `.venv`; it bypasses the lockfile
+- Upgrading is deliberate: change the pin in `pyproject.toml`, then `uv lock` and `uv sync`
 
 ## Linting & Type Checking
 
