@@ -31,6 +31,8 @@ import sys
 import xml.etree.ElementTree as ET
 from typing import TypedDict
 
+from sts_sk import paths
+
 
 class Concept(TypedDict):
     words: list[str]
@@ -143,7 +145,7 @@ def main() -> None:
                     help="pretty-print JSON with this indent")
     args = ap.parse_args()
 
-    concepts, words = parse_lmf("slk.xml")
+    concepts, words = parse_lmf(paths.UKC_DIR / "slk.xml")
     report_dangling(concepts)
 
     with open(args.json, "w", encoding="utf-8") as f:

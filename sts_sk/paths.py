@@ -70,3 +70,10 @@ CONFIG_COMPARISON_TEX = TABLES_DIR / "config_comparison.tex"
 COVERAGE_COMPARISON_TEX = TABLES_DIR / "coverage_comparison_table.tex"
 
 PLOTS_DIR = RESULTS_DIR / "plots"
+
+# --- Sources ----------------------------------------------------------------
+SOURCES_DIR = ROOT / "sources"
+
+UKC_DIR = SOURCES_DIR / "UKC"
+CD_DIR = SOURCES_DIR / "CD"
+WIKI_DIR = SOURCES_DIR / "Wikipedia"

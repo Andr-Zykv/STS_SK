@@ -222,3 +222,6 @@ udaje.txt
 # Large experiment output files
 experiment_scores_final_final.json
 experiment_scores_final_final.json.bak
+
+# Wikipedia SQL dumps (too large for GitHub)
+sources/Wikipedia/skwiki-*.sql
