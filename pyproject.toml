@@ -8,6 +8,7 @@ dependencies = [
     "nltk==3.10.4",
     "numpy==2.5.4",
     "pandas==3.1.0",
+    "pymysql==1.2.4",
     "python-dotenv==1.2.4",
     "requests==2.34.2",
     "scikit-learn==1.9.1",
@@ -22,6 +23,7 @@ dev = [
     "pandas-stubs==3.1.0.261029",
     "scipy-stubs==1.18.1.1",
     "types-requests==2.33.0.20261030",
+    "types-pymysql==1.2.4.20261204",
 ]
 
 # ---------------------------------------------------------------------------

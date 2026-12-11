@@ -77,3 +77,5 @@ SOURCES_DIR = ROOT / "sources"
 UKC_DIR = SOURCES_DIR / "UKC"
 CD_DIR = SOURCES_DIR / "CD"
 WIKI_DIR = SOURCES_DIR / "Wikipedia"
+WIKI_FIND_LCS_SQL = WIKI_DIR / "FindLCS.sql"                    # placeholders WORD_A, WORD_B
+WIKI_FIND_PATH_FROM_ROOT_SQL = WIKI_DIR / "FindPathFromRoot.sql"  # placeholders WORD_C, ROOT_CATEGORY
